@@ -13,6 +13,9 @@ use_absolute_symbols = true
 func_reference_syms_file = "syms/dump.toml"
 data_reference_syms_files = [ "syms/data_dump.toml" ]
 
+# The game's config: a patch over a function one of its [[patches.hook]] entries hooks fails this run, naming it.
+hook_configs = [ "us.toml" ]
+
 # N64Recomp writes the binary itself, so it can patch MIPS32 relocations.
 output_binary_path = "patches/patches.bin"
 

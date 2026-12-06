@@ -22,10 +22,11 @@
 #
 # Windows: tools/build_windows.sh's program, packed by tools/package_windows.sh (the DLLs, assets/,
 # recompcontrollerdb.txt, recomplauncher.json and LICENSE beside the exe). It needs the Visual C++ 2015-2022
-# redistributable (x64). Its .pdb goes to out/<name>-windows-x64.pdb and is never published (it holds the builder's
-# folder names): a player's crash prints PerfectDarkRecompiled.exe+<offset> lines (src/crash_trace.cpp), which it
-# names, e.g.
-# llvm-symbolizer --obj=<the release's exe> --relative-address <offset>, with the .pdb beside that exe.
+# redistributable (x64). Its .pdb goes to out/<name>-windows-x64.pdb, and publish puts it in the release beside the zip,
+# built with no folder of the machine that built it in it (CMakeLists.txt says how). A crash's report
+# (crash-<time>.txt, src/crash_report.cpp) gives each frame as a module and an offset into it, and its minidump the
+# same: this release's .pdb names them, e.g. llvm-symbolizer --obj=<the release's exe> --relative-address <offset> with
+# the .pdb beside that exe as PerfectDarkRecompiled.pdb, or open the .dmp in a debugger with it.
 # Linux: tools/build_linux.sh's program, built in tools/docker/Dockerfile.linux, Ubuntu 22.04, so it needs glibc 2.35
 # or newer, with its debug info stripped. It carries the libSDL2 it was built with and libatomic (not on every system)
 # beside the binary (RUNPATH $ORIGIN), as the Windows zip carries SDL2.dll, and is a .tar.gz so the binary stays
@@ -104,6 +105,7 @@ windows)
         build=build/windows
     fi
     cp "$build/PerfectDarkRecompiled.pdb" "out/$name-windows-x64.pdb"
+    echo "$commit" > "out/$name-windows-x64.pdb.commit"
     echo "$commit" > "out/$name-windows-x64.zip.commit"
     echo "out/$name-windows-x64.zip ($(du -h "out/$name-windows-x64.zip" | cut -f1))"
     ;;
@@ -168,7 +170,13 @@ publish)
         [ "$(cat "$f.booted" 2> /dev/null)" = "$(sha256sum "$f" | cut -d' ' -f1)" ] ||
             { echo "$f hasn't booted as it is now: run tools/release.sh boot on its OS first" >&2; exit 1; }
     done
-    gh release create "$tag" "${files[@]}" --target "$commit" --title "Perfect Dark: Recompiled $tag" --notes-file "$notes"
+    pdb="out/$name-windows-x64.pdb"
+    [ "$(cat "$pdb.commit" 2> /dev/null)" = "$commit" ] || { echo "no $pdb from $commit: run tools/release.sh windows" >&2; exit 1; }
+    # It names no folder of a machine (CMakeLists.txt maps them away), which would name its account: not this checkout's.
+    for d in "$PWD" "$(pwd -W 2> /dev/null || true)" /home/; do
+        [ -z "$d" ] || ! grep -a -q -F "$d" "$pdb" || { echo "$pdb names a folder of the machine that built it ($d)" >&2; exit 1; }
+    done
+    gh release create "$tag" "${files[@]}" "$pdb" --target "$commit" --title "Perfect Dark: Recompiled $tag" --notes-file "$notes"
     ;;
 *)
     echo "usage: tools/release.sh windows|linux|boot <os>|publish" >&2

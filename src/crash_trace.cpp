@@ -1,10 +1,11 @@
 // Prints where the program crashed to stderr, which the launcher's log and a player's report carry: the exception (or
 // signal), the address it faulted on and, when that address is in the game's memory (RDRAM's reservation, 4 GB from
 // recomp_pd_rdram), the N64 address the game code used, then on Windows each frame of the crashing thread's stack.
-// A release's zip carries no .pdb (one holds the builder's folder names), so there a frame is the module and the
-// offset into it (PerfectDarkRecompiled.exe+0x1A2B3C), which the release's own .pdb, kept where it was built
-// (tools/release.sh), names later. Beside a build's .pdb a frame is named: recompiled functions carry the decomp's
-// names (syms/dump.toml: joy_reset, lv_tick, ...), so a trace points at the game code that crashed. Linux's release
+// A release's zip carries no .pdb, so there a frame is the module and the offset into it
+// (PerfectDarkRecompiled.exe+0x1A2B3C), which the release's own .pdb, published beside the zip (tools/release.sh),
+// names. Beside a build's .pdb a frame is named: recompiled functions carry the decomp's names (syms/dump.toml:
+// joy_reset, lv_tick, ...), so a trace points at the game code that crashed. On Windows, once the program's config
+// folder is known, crash_report.cpp takes a crash over: a report and a minidump there, named in a box. Linux's release
 // is stripped, so there it prints the signal and the addresses only.
 //
 // install_crash_trace() is called first thing in main. It returns the crash to the system afterwards, so the exit

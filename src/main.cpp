@@ -39,6 +39,7 @@
 #include "recompui/renderer.h"
 #include "recompui/config.h"
 #include "util/file.h"
+#include "crash_report.h"
 #include "icon_bytes.h"
 #if defined(__linux__)
 #include "window_icon_bmp.h"
@@ -447,6 +448,11 @@ int main(int argc, char** argv) {
 
     recompui::programconfig::set_program_name(std::string{ pd::program_name });
     recompui::programconfig::set_program_id(std::u8string{ pd::program_id });
+
+    // From here a crash in a Windows build writes a report and a minidump into the config folder and names them in a
+    // box (crash_report.cpp).
+    crash_report::install(recompui::file::get_app_folder_path(),
+        std::string{ pd::program_name } + " v" + version_string);
 
     SDL_InitSubSystem(SDL_INIT_AUDIO);
     reset_audio(48000);

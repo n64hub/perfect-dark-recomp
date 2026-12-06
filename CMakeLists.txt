@@ -16,18 +16,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-everything /W4")
-    # The builder's home folder is C:/home in __FILE__ and the debug info, which has no compile command lines, and the
-    # exe names its .pdb by file name only, so the exe a release ships names no account. The flag is the same in every
-    # checkout on a machine, so ccache's hits between checkouts stay (above). The .pdb still names it (lld-link writes
-    # each object's and import library's own path), so a release keeps it unpublished (tools/release.sh).
-    file(TO_CMAKE_PATH "$ENV{USERPROFILE}" home)
+    # A Windows release publishes its .pdb beside the zip (tools/release.sh), so it names no folder of the machine that
+    # built it, which would name its account: paths in __FILE__ and the debug info are the checkout's own (the desktop
+    # branch below), no object keeps its compile line (every include folder), objects the link names by a relative path
+    # stay relative, and the exe names its .pdb with no folder. What is left, the folder each object was compiled in,
+    # the release's build rewrites in the .pdb.
     foreach (lang C CXX)
-        if (home)
-            set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} /clang:-ffile-prefix-map=${home}=C:/home")
-        endif()
         set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} /clang:-gno-codeview-command-line")
     endforeach()
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /pdbaltpath:%_PDB%")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /PDBSOURCEPATH:. /pdbaltpath:%_PDB%")
 endif()
 
 # Opt out of the constexpr mutex constructor on Windows to avoid vcredist issues.
@@ -92,6 +89,14 @@ else()
         set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
         foreach (flags C_FLAGS_DEBUG CXX_FLAGS_DEBUG C_FLAGS_RELWITHDEBINFO CXX_FLAGS_RELWITHDEBINFO)
             string(REPLACE "/Zi" "/Z7" CMAKE_${flags} "${CMAKE_${flags}}")
+        endforeach()
+    endif()
+    # The source paths a build writes into __FILE__ and the debug info are relative to the checkout, so a .pdb that is
+    # published names no folder of the machine that built it (above). Through ccache they already are (CCACHE_BASEDIR
+    # has ccache hand the compiler relative paths), and a map naming this checkout would cost every hit from another.
+    if (CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC" AND NOT CMAKE_C_COMPILER_LAUNCHER MATCHES "CCACHE_BASEDIR")
+        foreach (lang C CXX)
+            set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} \"/clang:-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=\"")
         endforeach()
     endif()
 endif()
@@ -247,6 +252,7 @@ add_executable(PerfectDarkRecompiled)
 target_sources(PerfectDarkRecompiled PRIVATE
     ${CMAKE_SOURCE_DIR}/src/main.cpp
     ${CMAKE_SOURCE_DIR}/src/crash_trace.cpp
+    ${CMAKE_SOURCE_DIR}/src/crash_report.cpp
     ${CMAKE_SOURCE_DIR}/src/config.cpp
     ${CMAKE_SOURCE_DIR}/src/mouse.cpp
     ${CMAKE_SOURCE_DIR}/src/ext_controls.cpp
